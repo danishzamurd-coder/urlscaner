@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0F19" />
+<title>AI-Based Phishing Detection System</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
+</head>
+
+<body>
+
+<!-- ============================================================
+     SVG ICON SPRITE
+     ============================================================ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6l7-3z"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-shield-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6l7-3z"/><path d="M12 8.5v4"/><path d="M12 15.5h.01"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3"/><path d="M16 4h3a1 1 0 0 1 1 1v3"/><path d="M20 16v3a1 1 0 0 1-1 1h-3"/><path d="M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01"/><path d="M7 17h.01"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4.5"/><path d="M12 17.5h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-bang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v8"/><path d="M12 18.5h.01"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  </defs>
+</svg>
+
+
+<!-- ============================================================
+     ATMOSPHERE LAYERS
+     ============================================================ -->
+<div class="bg-glow" aria-hidden="true"></div>
+<div class="bg-grid" aria-hidden="true"></div>
+<canvas id="particles" class="bg-particles" aria-hidden="true"></canvas>
+<div class="bg-vignette" aria-hidden="true"></div>
+
+
+<main class="app">
+
+  <!-- ==========================================================
+       MAIN HEADING
+       ========================================================== -->
+  <header class="masthead">
+    <p class="badge">
+      <svg class="ico"><use href="#i-shield"/></svg>
+      Academic cybersecurity project
+    </p>
+
+    <h1 class="main-title">AI-BASED PHISHING DETECTION SYSTEM</h1>
+
+    <p class="subtitle">
+      <span class="rule" aria-hidden="true"></span>
+      <span>ADVANCED AI-POWERED CYBER THREAT INTELLIGENCE</span>
+      <span class="rule" aria-hidden="true"></span>
+    </p>
+
+    <ul class="status-row" aria-label="Model status">
+      <li class="status-chip"><i class="pulse-dot" aria-hidden="true"></i>Model online</li>
+      <li class="status-chip" title="Held-out test accuracy of the trained model">
+        <b>{{ accuracy }}%</b> test accuracy
+      </li>
+      <li class="status-chip" title="Area under the ROC curve on the held-out test set">
+        <b>{{ auc }}%</b> ROC&nbsp;AUC
+      </li>
+    </ul>
+  </header>
+
+
+  <!-- ==========================================================
+       URL SCANNER
+       ========================================================== -->
+  <section class="scanner" aria-label="URL scanner">
+    <form id="scan-form" class="console glow-border" autocomplete="off" novalidate>
+      <span class="console-icon" aria-hidden="true"><svg class="ico"><use href="#i-link"/></svg></span>
+
+      <label class="sr-only" for="url-input">URL to analyze</label>
+      <input
+        id="url-input"
+        type="text"
+        name="url"
+        inputmode="url"
+        placeholder="Enter a URL to analyze, e.g. https://example.com/login"
+        spellcheck="false"
+        autocapitalize="off"
+        autocorrect="off"
+        required
+      />
+
+      <button type="submit" id="scan-btn" class="scan-btn">
+        <svg class="ico btn-ico" aria-hidden="true"><use href="#i-scan"/></svg>
+        <span class="btn-label">Scan URL</span>
+      </button>
+    </form>
+
+    <p class="scanner-note">
+      The destination website is not opened during the initial URL analysis.
+    </p>
+  </section>
+
+
+  <!-- ==========================================================
+       RADAR STAGE  (idle -> scanning -> collapses on result)
+       ========================================================== -->
+  <section class="stage" id="stage" data-state="idle" aria-label="Scanner status">
+    <div class="stage-clip">
+      <div class="panel stage-panel">
+
+        <div class="laser" aria-hidden="true"></div>
+
+        <div class="radar" aria-hidden="true">
+          <svg class="radar-svg" viewBox="0 0 400 400">
+            <circle class="rg rg-ticks"  cx="200" cy="200" r="192" pathLength="360"/>
+            <circle class="rg rg-outer"  cx="200" cy="200" r="184"/>
+            <circle class="rg rg-mid1"   cx="200" cy="200" r="138"/>
+            <circle class="rg rg-mid2"   cx="200" cy="200" r="92"/>
+            <circle class="rg rg-inner"  cx="200" cy="200" r="48"/>
+            <line   class="rg rg-axis"   x1="200" y1="16"  x2="200" y2="384"/>
+            <line   class="rg rg-axis"   x1="16"  y1="200" x2="384" y2="200"/>
+            <line   class="rg rg-axis d"  x1="70"  y1="70"  x2="330" y2="330"/>
+            <line   class="rg rg-axis d"  x1="330" y1="70"  x2="70"  y2="330"/>
+          </svg>
+
+          <div class="radar-sweep"></div>
+
+          <div class="orbit o1"><i></i></div>
+          <div class="orbit o2"><i></i><i class="alt"></i></div>
+          <div class="orbit o3"><i></i></div>
+
+          <span class="blip b1"></span>
+          <span class="blip b2"></span>
+          <span class="blip b3"></span>
+          <span class="blip b4"></span>
+          <span class="blip b5"></span>
+
+          <div class="radar-core">
+            <svg class="ico"><use href="#i-shield-check"/></svg>
+          </div>
+        </div>
+
+        <div class="stage-info">
+          <p class="stage-state" id="stage-state">System ready</p>
+          <p class="stage-text" id="stage-text" role="status" aria-live="polite">
+            Enter a URL above to start the analysis.
+          </p>
+
+          <div class="progress" id="progress" aria-hidden="true"><span></span></div>
+        </div>
+
+        <ul class="capabilities">
+          <li class="cap">
+            <svg class="ico"><use href="#i-cpu"/></svg>
+            <div>
+              <b>Machine learning</b>
+              <span>Random Forest trained on the PhiUSIIL dataset.</span>
+            </div>
+          </li>
+          <li class="cap">
+            <svg class="ico"><use href="#i-layers"/></svg>
+            <div>
+              <b>URL feature analysis</b>
+              <span>Length, structure, encoding and suspicious patterns.</span>
+            </div>
+          </li>
+          <li class="cap">
+            <svg class="ico"><use href="#i-file"/></svg>
+            <div>
+              <b>WHOIS analysis</b>
+              <span>Registration details and domain age.</span>
+            </div>
+          </li>
+          <li class="cap">
+            <svg class="ico"><use href="#i-server"/></svg>
+            <div>
+              <b>DNS analysis</b>
+              <span>A, AAAA, MX, NS and TXT records.</span>
+            </div>
+          </li>
+        </ul>
+
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ==========================================================
+       ERROR
+       ========================================================== -->
+  <section class="panel error-panel" id="error-panel" role="alert" hidden>
+    <svg class="ico error-ico" aria-hidden="true"><use href="#i-alert"/></svg>
+    <div>
+      <h2 class="card-title">Scan failed</h2>
+      <p id="error-text">Something went wrong.</p>
+    </div>
+  </section>
+
+
+  <!-- ==========================================================
+       RESULTS DASHBOARD
+       ========================================================== -->
+  <section class="results" id="results" aria-label="Scan results" hidden>
+
+    <!-- Verdict ------------------------------------------------ -->
+    <article class="panel verdict glow-border" id="verdict-panel" style="--i:0">
+      <header class="card-head">
+        <svg class="ico"><use href="#i-activity"/></svg>
+        <h2 class="card-title">Machine learning verdict</h2>
+      </header>
+
+      <div class="verdict-body">
+
+        <div class="gauge" id="gauge-ml" role="img" aria-label="Phishing risk score">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="g-ticks"  cx="100" cy="100" r="95" pathLength="100"/>
+            <circle class="g-track"  cx="100" cy="100" r="82"/>
+            <circle class="g-arc"    cx="100" cy="100" r="82" pathLength="100"/>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-num"><span class="num" id="gauge-ml-num">0</span><small>%</small></span>
+            <span class="gauge-cap">Risk score</span>
+          </div>
+        </div>
+
+        <div class="verdict-main">
+          <div class="verdict-badge">
+            <svg class="ico" id="verdict-icon"><use href="#i-shield-check"/></svg>
+            <span id="verdict-label" class="verdict-label">—</span>
+          </div>
+
+          <p class="verdict-sub" id="verdict-risk-level">—</p>
+
+          <div class="confidence">
+            <span class="confidence-key">Prediction confidence</span>
+            <span class="confidence-val" id="verdict-confidence">—</span>
+          </div>
+
+          <div class="split" aria-hidden="true">
+            <div class="split-bar">
+              <span class="split-legit" id="split-legit"></span>
+              <span class="split-phish" id="split-phish"></span>
+            </div>
+            <div class="split-legend">
+              <span><i class="sw legit"></i>Legitimate <b id="pct-legit">—</b></span>
+              <span><i class="sw phish"></i>Phishing <b id="pct-phish">—</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="kv kv-url">
+        <div><dt>URL</dt><dd id="meta-url" class="mono wrap">—</dd></div>
+      </dl>
+    </article>
+
+
+    <!-- ML model information ----------------------------------- -->
+    <article class="panel model-card" style="--i:1">
+      <header class="card-head">
+        <svg class="ico"><use href="#i-cpu"/></svg>
+        <h2 class="card-title">Model information</h2>
+      </header>
+
+      <dl class="kv">
+        <div><dt>Algorithm</dt><dd>Random Forest classifier</dd></div>
+        <div><dt>Training data</dt><dd>PhiUSIIL Phishing URL dataset (235,795 URLs)</dd></div>
+        <div><dt>Test accuracy</dt><dd class="mono">{{ accuracy }}%</dd></div>
+        <div><dt>ROC AUC</dt><dd class="mono">{{ auc }}%</dd></div>
+        <div><dt>Signals flagged</dt><dd class="mono" id="signals-flagged">—</dd></div>
+        <div><dt>Input</dt><dd>URL features only; the page is not opened</dd></div>
+      </dl>
+    </article>
+
+
+    <!-- Security analysis cards -------------------------------- -->
+    <div class="cards-3">
+
+      <article class="panel" style="--i:2">
+        <header class="card-head">
+          <svg class="ico"><use href="#i-layers"/></svg>
+          <h2 class="card-title">URL structure analysis</h2>
+        </header>
+        <ul class="signal-list" id="list-structure"></ul>
+        <div id="keyword-block" hidden>
+          <p class="sub-head">Matched suspicious keywords</p>
+          <div class="chip-row" id="keyword-chips"></div>
+        </div>
+      </article>
+
+      <article class="panel" style="--i:3">
+        <header class="card-head">
+          <svg class="ico"><use href="#i-globe"/></svg>
+          <h2 class="card-title">Domain information</h2>
+        </header>
+        <dl class="kv kv-tight">
+          <div><dt>Domain</dt><dd id="meta-domain" class="mono wrap">—</dd></div>
+          <div><dt>TLD</dt><dd id="meta-tld" class="mono">—</dd></div>
+        </dl>
+        <ul class="signal-list" id="list-domain"></ul>
+      </article>
+
+      <article class="panel" style="--i:4" id="https-card">
+        <header class="card-head">
+          <svg class="ico"><use href="#i-lock"/></svg>
+          <h2 class="card-title">HTTPS / SSL status</h2>
+        </header>
+        <div class="https-status" id="https-status">
+          <span class="https-ico"><svg class="ico" id="https-icon"><use href="#i-lock"/></svg></span>
+          <div>
+            <b id="https-title">—</b>
+            <span id="https-sub">—</span>
+          </div>
+        </div>
+        <p class="fine">
+          Reports whether the URL itself uses HTTPS. The certificate is not inspected.
+        </p>
+      </article>
+
+    </div>
+
+
+    <!-- Domain intelligence (loads after the ML verdict) ----------- -->
+    <article class="panel holistic glow-border" id="holistic-panel" style="--i:5" hidden>
+      <header class="card-head">
+        <svg class="ico"><use href="#i-shield"/></svg>
+        <h2 class="card-title">Holistic verdict</h2>
+      </header>
+
+      <div class="holistic-loading" id="holistic-loading" role="status">
+        <div class="mini-radar" aria-hidden="true">
+          <i class="mr-ring"></i>
+          <i class="mr-ring r2"></i>
+          <span class="mr-sweep"></span>
+          <span class="mr-core"></span>
+        </div>
+        <div class="holistic-loading-text">
+          <div class="skeleton w60"></div>
+          <div class="skeleton w90"></div>
+          <p class="loading-text">Running WHOIS and DNS lookups&hellip;</p>
+        </div>
+      </div>
+
+      <div class="holistic-body" id="holistic-body" hidden>
+
+        <div class="gauge gauge-sm" id="gauge-holistic" role="img" aria-label="Combined risk score">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="g-ticks"  cx="100" cy="100" r="95" pathLength="100"/>
+            <circle class="g-track"  cx="100" cy="100" r="82"/>
+            <circle class="g-arc"    cx="100" cy="100" r="82" pathLength="100"/>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-num"><span class="num" id="gauge-holistic-num">0</span><small>%</small></span>
+            <span class="gauge-cap">Combined risk</span>
+          </div>
+        </div>
+
+        <div class="holistic-main">
+          <div class="verdict-badge sm">
+            <svg class="ico" id="holistic-icon"><use href="#i-shield-check"/></svg>
+            <span id="holistic-label" class="verdict-label">—</span>
+          </div>
+          <p class="verdict-sub" id="holistic-confidence">—</p>
+          <p class="holistic-override" id="holistic-override" hidden></p>
+          <p class="fine">
+            Combines the machine learning prediction with WHOIS domain age and DNS
+            resolution. Unavailable sources are excluded and the weights re-normalized.
+          </p>
+        </div>
+
+        <div class="holistic-bars" id="holistic-bars"></div>
+      </div>
+    </article>
+
+
+    <article class="panel half" id="whois-panel" style="--i:6" hidden>
+      <header class="card-head">
+        <svg class="ico"><use href="#i-file"/></svg>
+        <h2 class="card-title">WHOIS information</h2>
+      </header>
+      <div id="whois-body">
+        <div class="skeleton w90"></div>
+        <div class="skeleton w60"></div>
+        <div class="skeleton w75"></div>
+      </div>
+    </article>
+
+    <article class="panel half" id="dns-panel" style="--i:7" hidden>
+      <header class="card-head">
+        <svg class="ico"><use href="#i-server"/></svg>
+        <h2 class="card-title">DNS resolution</h2>
+      </header>
+      <div id="dns-body">
+        <div class="skeleton w90"></div>
+        <div class="skeleton w60"></div>
+        <div class="skeleton w75"></div>
+      </div>
+    </article>
+
+  </section>
+
+
+  <!-- ==========================================================
+       SCAN LOG
+       ========================================================== -->
+  <section class="history" id="history-section" hidden>
+    <h2 class="history-title">Scans this session</h2>
+    <ul class="history-log" id="history-log"></ul>
+  </section>
+
+</main>
+
+
+<footer class="footer">
+  <p>
+    Model: Random Forest trained on the PhiUSIIL Phishing URL dataset
+    (235,795 URLs) &middot; {{ accuracy }}% held-out accuracy &middot;
+    {{ auc }}% ROC&nbsp;AUC. The AI-Based Phishing Detection System is an
+    analytical tool, not a guarantee of website safety. Treat a phishing verdict
+    as a warning and avoid entering credentials on websites you do not trust.
+  </p>
+</footer>
+
+<noscript>
+  <p class="noscript">JavaScript is required to run URL scans.</p>
+</noscript>
+
+<script src="{{ url_for('static', filename='app.js') }}?v=3"></script>
+</body>
+</html>
