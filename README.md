@@ -1,162 +1,288 @@
-# PhishGuard — Phishing URL Scanner
+# AI-Based Phishing Website Detection System
 
-A Flask web app that scores any URL as **legitimate** or **phishing**, trained on the
-[PhiUSIIL Phishing URL Dataset](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset)
-(235,795 labeled URLs).
+A Flask-based web application that analyzes website URLs and identifies potentially fraudulent or phishing websites using machine learning and additional domain intelligence.
 
-## How it works
+The system uses the [PhiUSIIL Phishing URL Dataset](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset) to train its machine learning model.
 
-The original PhiUSIIL dataset includes both URL-text features and features that require
-crawling the live page (title, favicon, image count, etc.). This app trains **only on
-features computable from the URL string itself** (length, structure, character
-composition, encoding, subdomain count, HTTPS usage, suspicious keywords, and more —
-see `feature_extractor.py`). That's what lets the web app score a pasted URL instantly,
-without fetching the destination page.
+## 1. Project Overview
 
-**Dataset artifact fix:** raw PhiUSIIL has two quirks in its legitimate (label=1) URLs —
-every single one is a bare `scheme://domain` with no path, and every single one starts
-with `www.`. Trained naively, a model exploits those as shortcuts ("any path or missing
-`www.` ⇒ phishing"), which fails on completely normal real-world URLs like
-`google.com/search?q=...` or `github.com`. `train_model.py` corrects this by augmenting a
-portion of the legitimate training URLs with realistic paths and by stripping `www.` from
-another portion, before training — see `augment_legitimate_urls()`.
+Phishing websites imitate legitimate websites to deceive users into sharing sensitive information. This project provides an automated way to analyze URLs and identify potentially suspicious characteristics.
 
-Model: a `RandomForestClassifier` (scikit-learn, 150 trees), reaching **~97.8% accuracy**
-and **~99.4% ROC AUC** on a held-out 20% test split (slightly lower than a naive fit,
-but that's the artifact being removed, not real predictive power being lost).
+The application combines three main components:
 
-**Typosquat / brand-impersonation detection:** the ML model alone under-weights this
-signal because it's rare in the training data, so `feature_extractor.py` includes an
-explicit check against ~50 commonly-impersonated brand names (Google, PayPal, Amazon,
-Microsoft, banks, etc.), catching things like `g00gle.com`, `paypa1-login.com`, or
-`chase-account-verify.com` via character-substitution normalization and bounded edit
-distance — including brand names embedded in a compound/hyphenated domain. When this
-fires, `app.py` floors the phishing probability at 93% rather than relying purely on
-the model's learned weight for it. It requires a fairly close match (not just "contains
-a common word"), so short generic words don't collide with short brand codes.
+- **Machine Learning:** Predicts whether a URL is potentially legitimate or phishing.
+- **WHOIS Analysis:** Retrieves available domain registration information.
+- **DNS Analysis:** Checks domain resolution and available DNS records.
 
-## Project structure
+The application also provides a supplementary holistic risk assessment by combining available analysis results.
 
-```
+## 2. How It Works
+
+### Machine Learning Analysis
+
+The original PhiUSIIL dataset contains URL-based features as well as features that require information from the live webpage.
+
+This application uses 32 features that can be extracted from the URL itself. These include:
+
+- URL length and structure
+- Character composition
+- Encoding characteristics
+- Subdomain information
+- HTTPS usage
+- Suspicious keywords
+- Other URL-related indicators
+
+This allows the application to perform its initial prediction without opening or crawling the destination website.
+
+### Dataset Preparation
+
+The original dataset contains 235,795 labeled URL records.
+
+The dataset was examined for duplicate URLs and other potential data-quality issues. A cleaned version containing 235,370 unique URL records was created.
+
+The original dataset was preserved separately.
+
+The training process also applies controlled URL augmentation to reduce dependence on dataset-specific patterns, such as the presence of `www` and URL paths.
+
+### Model
+
+The project uses a Random Forest classifier implemented with scikit-learn.
+
+A domain-aware grouped train/test split was used for the improved candidate model so that URLs belonging to the same domain do not appear in both training and testing partitions.
+
+The original and candidate models were also compared on the same held-out test set.
+
+The recorded same-test results were:
+
+| Metric             | Original Model | Candidate Model |
+| ------------------ | -------------: | --------------: |
+| Accuracy           |         97.83% |          97.74% |
+| Balanced Accuracy  |         97.48% |          97.38% |
+| ROC-AUC            |         99.42% |          99.43% |
+| Average Precision  |         99.55% |          99.54% |
+| Phishing Precision |         99.83% |          99.74% |
+| Phishing Recall    |         95.08% |          94.95% |
+| Phishing F1-score  |         97.40% |          97.29% |
+
+These results belong to the recorded model comparison experiment. The original model's training provenance has not been fully established, so its metrics should not automatically be interpreted as evidence of superior generalization.
+
+## 3. Additional Detection Logic
+
+### Typosquatting and Brand Impersonation
+
+The feature extraction module includes an additional check for suspicious domain names that closely resemble commonly impersonated brands.
+
+It uses character normalization and bounded edit-distance matching to identify potential brand impersonation.
+
+When a sufficiently close match is detected, the application applies a phishing-probability floor of 93%.
+
+This is a heuristic rule, not proof that a domain is malicious. It may require further testing against false positives and previously unseen domains.
+
+### Public-Suffix-Aware Domain Parsing
+
+The application uses `tldextract` and the Public Suffix List for domain and subdomain parsing.
+
+This supports multi-part suffixes such as:
+
+- `.co.uk`
+- `.com.au`
+- `.bank.in`
+
+This is more reliable than simply splitting a hostname at every dot.
+
+## 4. Project Structure
+
+```text
 phishing-detector/
-├── app.py                  # Flask app (routes: /, /api/scan, /api/enrich)
-├── feature_extractor.py    # URL -> feature vector, shared by training & serving
-├── enrichment.py           # VirusTotal / WHOIS / DNS lookups (independent of the model)
-├── holistic.py             # Combines ML + VT + WHOIS + DNS into one score (display-only)
-├── train_model.py          # Trains the RandomForest on the PhiUSIIL CSV
+│
+├── app.py
+├── enrichment.py
+├── feature_extractor.py
+├── holistic.py
+├── train_model.py
 ├── requirements.txt
+│
 ├── model/
-│   └── phishing_model.pkl  # Trained model (already included)
+│   ├── phishing_model.pkl
+│   └── phishing_model_grouped_candidate.pkl
+│
+├── data/
+│   ├── raw/
+│   └── processed/
+│
+├── reports/
+│
+├── docs/
+│   └── PROJECT_REPORT.md
+│
 ├── templates/
 │   └── index.html
-└── static/
-    ├── style.css
-    └── app.js
+│
+├── static/
+│   ├── style.css
+│   └── app.js
+│
+└── README.md
 ```
 
-**Typosquat / brand-impersonation detection:** the ML model alone under-weights this
-signal because it's rare in the training data, so `feature_extractor.py` includes an
-explicit check against ~50 commonly-impersonated brand names (Google, PayPal, Amazon,
-Microsoft, banks, etc.), catching things like `g00gle.com`, `paypa1-login.com`, or
-`chase-account-verify.com` via character-substitution normalization and bounded edit
-distance — including brand names embedded in a compound/hyphenated domain. When this
-fires, `app.py` floors the phishing probability at 93% rather than relying purely on
-the model's learned weight for it. It requires a fairly close match (not just "contains
-a common word"), so short generic words don't collide with short brand codes.
+The actual repository may contain additional notebooks, evaluation scripts, configuration files, and generated reports.
 
-**Public-suffix-aware domain parsing:** domain/subdomain splitting uses `tldextract`
-(with the Public Suffix List) instead of naive dot-splitting, so multi-part suffixes
-like `.bank.in`, `.co.uk`, `.com.au` are handled correctly — e.g. `hdfc.bank.in`
-correctly reads as domain `hdfc` under suffix `bank.in`, not domain `bank` under `.in`
-(which used to misfire the subdomain count and the typosquat check).
+## 5. System Architecture
 
-## Holistic scoring: combining ML + VirusTotal + WHOIS + DNS
+The application follows this analysis workflow:
 
-`holistic.py` blends all four sources into one score, shown as its own "holistic
-verdict" panel. It's a downstream aggregation layer only — **the ML model's features,
-training, and `/api/scan` output are untouched**; this just combines everything
-afterward for display.
+1. The user enters a website URL.
+2. Flask receives the URL.
+3. The feature extraction module generates the 32 URL-based features.
+4. The trained Random Forest model generates the initial prediction.
+5. The application checks for possible typosquatting.
+6. WHOIS and DNS analysis are performed through a separate enrichment endpoint.
+7. The holistic scoring module combines available risk information.
+8. The frontend displays the results.
 
-How it works:
-- Each source (ML, VirusTotal, WHOIS, DNS) contributes a risk value in [0, 1] and a
-  base weight (ML 55%, VirusTotal 30%, WHOIS 10%, DNS 5%). ML is weighted highest
-  because it's always available and it's what the other three get checked against.
-- WHOIS contributes via domain age (a domain registered days ago is a much stronger
-  red flag than one that's been around for years); DNS contributes via whether the
-  domain resolves at all.
-- **A source that's unavailable is excluded, not defaulted to neutral** — if you have
-  no VirusTotal key, the weight is redistributed across ML/WHOIS/DNS rather than
-  silently pulling the score toward 50/50.
-- Two **escalate-only** overrides sit on top of the weighted blend: if 3+ VirusTotal
-  engines flag a URL malicious, or the typosquat check fires, the score is floored at
-  90-95% regardless of what the blend says. We deliberately don't add a matching
-  "de-escalate" override (e.g. auto-trust anything VirusTotal says is clean) — if
-  sources disagree, that's surfaced via the breakdown, not smoothed away.
-- The response includes a full `breakdown` (per-source risk value + weight actually
-  used) so the UI — and you — can see exactly why the score landed where it did,
-  not just the final number.
+The machine learning prediction and domain enrichment are separate operations. Failure of an optional enrichment source should not prevent the initial ML prediction.
 
-You can tune `BASE_WEIGHTS` in `holistic.py` directly if you want to weight these
-differently (e.g. trust VirusTotal more once you're on a paid tier with more engines).
+## 6. Holistic Risk Assessment
 
-## Setup
+The `holistic.py` module combines machine learning, WHOIS, and DNS information into a separate risk assessment.
 
-```bash
-cd phishing-detector
-python3 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-# then edit app.py and paste in your VirusTotal API key
+The current base weights are:
+
+| Source           | Base Weight |
+| ---------------- | ----------: |
+| Machine Learning |         75% |
+| WHOIS            |         15% |
+| DNS              |         10% |
+| **Total**        |    **100%** |
+
+### Risk Indicators
+
+- **Machine Learning:** Uses the predicted phishing probability.
+- **WHOIS:** Considers domain registration age and available registration information.
+- **DNS:** Considers whether the domain resolves and the available DNS information.
+
+### Weight Redistribution
+
+If a source is unavailable, it is excluded from the calculation. The remaining available source weights are normalized before calculating the combined score.
+
+### Escalation Rule
+
+The system includes a typosquatting override. When the brand-impersonation check is triggered, the holistic phishing score is raised to at least 90%.
+
+The system does not automatically classify a website as safe merely because WHOIS or DNS information is available.
+
+### Important Note
+
+The 75/15/10 weights are design choices for the project's aggregation method. They are not independently validated probabilities or experimentally optimized weights.
+
+The holistic score is a supplementary risk indicator and should not be interpreted as a calibrated probability of phishing.
+
+## 7. WHOIS and DNS Enrichment
+
+The `/api/enrich` endpoint performs additional domain analysis independently of the initial ML prediction.
+
+### WHOIS Analysis
+
+WHOIS information may include:
+
+- Registrar
+- Domain creation date
+- Domain expiration date
+- Last updated date
+- Domain age
+- Organization
+- Country
+- Name servers
+
+The information depends on the availability and accuracy of the domain's registration records.
+
+### DNS Analysis
+
+DNS analysis checks the following record types:
+
+- A
+- AAAA
+- MX
+- NS
+- TXT
+
+The application uses `dnspython` to retrieve available records.
+
+A domain's DNS resolution status provides additional context but does not independently establish whether a website is safe or malicious.
+
+Both WHOIS and DNS checks may fail or return incomplete information because of timeouts, missing records, or external server limitations.
+
+The application does not require a third-party threat-intelligence API key for its current analysis workflow.
+
+## 8. Installation and Setup
+
+### Requirements
+
+- Python 3
+- pip
+- Internet connection for WHOIS and DNS lookups
+
+### Create a Virtual Environment
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
 ```
 
-A trained model is already included at `model/phishing_model.pkl`, so you can run the
-app right away. To retrain (e.g. on an updated dataset):
+Install dependencies:
 
-```bash
-python train_model.py --csv /path/to/PhiUSIIL_Phishing_URL_Dataset.csv
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Run
+The project includes trained model files, so retraining is not required just to launch the application.
 
-```bash
-python app.py
+## 9. Run the Application
+
+From the project root:
+
+```powershell
+.\.venv\Scripts\python.exe app.py
 ```
 
-Then open **http://localhost:5000** in your browser, paste a URL, and hit **Scan**.
+Open the application in a browser:
 
-## Holistic checks: VirusTotal, WHOIS, DNS
+```text
+http://127.0.0.1:5000
+```
 
-Right after the instant ML verdict, PhishGuard kicks off a second, separate request
-(`/api/enrich`) that runs three independent checks in parallel and streams them into
-the page as they arrive:
+Enter a URL and select **Scan** to view its analysis.
 
-- **VirusTotal** — looks up (or, for URLs it's never seen, submits + polls for) a
-  multi-engine scan report: how many of ~90 security vendors flag it, with a link to
-  the full report. Needs `VIRUSTOTAL_API_KEY` in app.py — get a free key at
-  https://www.virustotal.com/gui/join-us (free tier: 4 requests/min, so don't hammer it).
-  If no key is configured, this panel just says so — everything else still works.
-- **WHOIS** — registrar, creation/expiration/updated dates, domain age (a domain
-  registered days ago is a classic red flag), name servers. Uses `python-whois`, which
-  talks to WHOIS servers directly (no API key needed, just normal internet access).
-- **DNS** — resolves A, AAAA, MX, NS, and TXT records via `dnspython`, and flags
-  domains that don't resolve at all.
+## 10. Model Training
 
-This is intentionally a **separate endpoint from `/api/scan`**, not folded into the ML
-pipeline — the RandomForest's features and logic are unchanged from before. VirusTotal/
-WHOIS/DNS are additional, independent context shown alongside the model's verdict for a
-fuller picture, not inputs to it. Every one of these three lookups fails soft (missing
-key, rate limit, timeout, no record found) — a failure in one never blocks the others
-or the core scan.
+To train a model using the prepared PhiUSIIL dataset:
 
-## API
+```powershell
+.\.venv\Scripts\python.exe train_model.py --csv data/processed/PhiUSIIL_Phishing_URL_Deduplicated.csv
+```
 
-`POST /api/scan` — the ML verdict (unchanged):
+Check the training script's available arguments before changing training parameters.
+
+The training process should preserve domain separation between training and testing data and apply augmentation only to training data.
+
+## 11. API Endpoints
+
+### POST `/api/scan`
+
+Performs the initial machine learning prediction.
+
+**Request:**
 
 ```json
-{ "url": "https://example.com/login" }
+{
+  "url": "https://example.com/login"
+}
 ```
 
-Response:
+The response includes the URL, predicted label, phishing and legitimate probabilities, domain information, suspicious keywords, and extracted signals.
+
+**Illustrative response structure:**
 
 ```json
 {
@@ -167,58 +293,91 @@ Response:
   "domain": "example.com",
   "tld": "com",
   "matched_suspicious_words": ["login"],
-  "signals": [ { "label": "Uses HTTPS", "value": "Yes", "risky": false }, ... ]
+  "signals": []
 }
 ```
 
-`POST /api/enrich` — VirusTotal + WHOIS + DNS:
+The numerical values above are illustrative and are not a live prediction.
+
+### POST `/api/enrich`
+
+Performs WHOIS and DNS analysis and calculates the holistic risk assessment.
+
+**Request:**
 
 ```json
-{ "url": "https://example.com/login" }
+{
+  "url": "https://example.com/login"
+}
 ```
 
-Response:
+**Illustrative response structure:**
 
 ```json
 {
   "url": "https://example.com/login",
-  "domain": "example.com",
-  "ml": { "label": "legitimate", "probability_legitimate": 91.2, "...": "..." },
-  "virustotal": {
-    "available": true, "status": "completed",
-    "malicious": 0, "suspicious": 0, "harmless": 68, "undetected": 22,
-    "total_engines": 90, "flagged": 0,
-    "permalink": "https://www.virustotal.com/gui/url/..."
-  },
   "whois": {
-    "available": true, "registrar": "...", "creation_date": "1995-08-14T00:00:00",
-    "domain_age_days": 11000, "name_servers": ["..."]
+    "available": true,
+    "registrar": "Example Registrar",
+    "domain_age_days": 1000,
+    "name_servers": []
   },
   "dns": {
-    "available": true, "resolves": true,
-    "records": { "A": ["93.184.216.34"], "MX": [], "NS": ["..."], "TXT": [] }
+    "available": true,
+    "resolves": true,
+    "records": {
+      "A": [],
+      "AAAA": [],
+      "MX": [],
+      "NS": [],
+      "TXT": []
+    }
   },
   "holistic": {
-    "score": 8.4, "label": "legitimate", "confidence": 91.6,
-    "breakdown": [
-      { "source": "ml", "available": true, "risk": 0.088, "weight": 0.55 },
-      { "source": "virustotal", "available": true, "risk": 0.0, "weight": 0.3 },
-      { "source": "whois", "available": true, "risk": 0.05, "weight": 0.1 },
-      { "source": "dns", "available": true, "risk": 0.1, "weight": 0.05 }
-    ],
+    "score": 8.4,
+    "label": "legitimate",
+    "confidence": 91.6,
+    "breakdown": [],
     "overrides": [],
-    "sources_used": ["ml", "virustotal", "whois", "dns"]
+    "sources_used": ["ml", "whois", "dns"]
   }
 }
 ```
 
-## Notes & limitations
+This is an illustrative response structure. Actual fields and values depend on the application response and available external records.
 
-- This is a heuristic lexical classifier, not a guarantee. Treat a "phishing" verdict
-  as a strong warning sign, and a "legitimate" one as "no obvious red flags in the URL
-  text" — not proof of safety. Always be cautious entering credentials.
-- Because it never fetches the destination page, it can't catch threats that only show
-  up in page content (fake login forms on an otherwise clean-looking URL, compromised
-  legitimate domains, etc.). For higher accuracy at the cost of speed/reliability, you
-  could extend `feature_extractor.py` to also fetch and parse the page (the original
-  PhiUSIIL feature set includes those signals).
+## 12. Limitations
+
+This project is a defensive URL-analysis prototype, not a guarantee of website safety.
+
+Important limitations include:
+
+- URL-based features cannot detect every threat hidden inside webpage content.
+- A compromised legitimate domain may have a normal-looking URL.
+- HTTPS does not guarantee that a website is trustworthy.
+- WHOIS information may be private, incomplete, or unavailable.
+- DNS records can change over time.
+- Typosquatting rules may produce false positives.
+- Dataset-based evaluation results may not represent performance on every real-world phishing campaign.
+- The holistic scoring weights are heuristic design choices and require further empirical validation.
+
+A legitimate prediction means that the model did not identify sufficient suspicious URL characteristics. It does not prove that a website is safe.
+
+## 13. Future Improvements
+
+Possible future development includes:
+
+- Evaluation on newer and independently collected phishing URLs.
+- More extensive false-positive and false-negative analysis.
+- Calibration of model probabilities.
+- Validation of holistic scoring weights.
+- Additional domain reputation sources.
+- Improved handling of previously unseen domains.
+- Security testing and production deployment.
+- More extensive usability and mobile-interface testing.
+
+## 14. Project Purpose
+
+The AI-Based Phishing Website Detection System demonstrates how machine learning, URL feature engineering, domain registration information, and DNS analysis can be combined in a web-based phishing detection application.
+
+Its purpose is to provide users with additional information when assessing potentially fraudulent websites and to demonstrate a practical application of machine learning in cybersecurity.
